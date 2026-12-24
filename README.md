@@ -36,12 +36,19 @@ with Ethereum's own bloom filter.
 | Compressed bloom filter | 11.3% / 11.8% | −3% | filters must be decompressed |
 | DTI Method 2.1 | 5.7% / −1.2% (+1.4% with 10,000 logs) | same | **no extra cost** |
 
-<p align="center">
-  <img src="images/group_bf_method4_diagram.png" width="600" alt="How group bloom filters (Method 4) are created">
-</p>
+**Compressed DTI bloom filter** (best result): 30,189 blocks checked instead of 76,081 with Ethereum's bloom filter
+![Blocks checked: bloom filter vs brute force vs compressed DTI bloom filter](images/compressed_dti_blocks_checked.png)
 
+**Group bloom filter, Method 4**
 ![Blocks checked: bloom filter vs brute force vs group bloom filter Method 4](images/group_bf_method4_blocks_checked.png)
+
+**DTI Method 3.1**
 ![Blocks checked: bloom filter vs brute force vs DTI Method 3.1](images/dti_m3_1_blocks_checked.png)
+
+**Compressed bloom filter**
+![Blocks checked: bloom filter vs brute force vs compressed bloom filter](images/compressed_bf_blocks_checked.png)
+
+*Number of blocks checked when retrieving 1,000 random logs from blocks 19,860,000–19,861,000 (lower is better).*
 
 **The variants in short**
 - **Group bloom filter:** logs from groups of 4 blocks are split by a hash of their address, so logs
