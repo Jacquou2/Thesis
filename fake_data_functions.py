@@ -8,7 +8,7 @@ import csv
 import matplotlib.pyplot as plt
 
 
-global_path = your_path
+from config import global_path
 
 
 # This class is used for testing the performance of the Brute force and the Bloom filter element retrieval methods

@@ -1,149 +1,208 @@
-# Evaluating the Performance of Bloom Filters on the Ethereum Blockchain
+# Bloom Filter Variants for Faster Log Retrieval on Ethereum
 
-In this repo the bloom filter retrieval method and the brute force retrieval method are compared. Three test are presented here.
+Diploma thesis, *"Evaluating the Performance of Bloom Filters on the Ethereum Blockchain"*,
+School of Electrical and Computer Engineering, Democritus University of Thrace (October 2024),
+supervised by Prof. Pavlos Efraimidis.
+Part of this work was published as **["Bloom Filter Variations for Enhanced Log Search in Ethereum"](https://ieeexplore.ieee.org/document/11114420)**
+at the IEEE International Conference on Blockchain and Cryptocurrency (ICBC) 2025.
 
-## Performance tests specifications
-This repo is about viewing the performance of the Element retrieval in a blockchain. 
-Two methods are compared here, the brute force method in which every item in every block is checked and the bloom filter method in which only the blocks with positive bloom filter resposes are checked.
+## Summary
 
-The two methods are compared in fake data and real Ethereum blockchain data. The comparison in real Ethereum data can be offline or online.
+Smart contracts on Ethereum store information in **logs**, and there are more than 4 billion of them.
+To find a log, an Ethereum node first checks a 2048-bit **bloom filter** in each block header
+and only reads the block's logs when the filter answers "maybe". Bloom filters allow false
+positives, and every false positive means reading a whole block for nothing.
 
-### Fake data
-In this test random data that do not have any corelation with the Ethereum blockchain are used.
-In order to reduce the excecution time, a static database is created and stored in computer memory permanently. 
-The data that are used in this test are randomly generated numbers. The test requires a database with multiple datasets to run. 
-The datasets are blockchains consisting of random integers that represent the logs. 
-For the data creation, the number of blocks and number of elements must be specified in a list format.
-For example, number of blocks = [1, 10, 100] and number of elemnents = [1, 10, 100].
-In the test, there will be ane blockchain for each possible combination of the two lists, so 9 blockchains in this example.
-The retrieval time of an element that doesn't exist in any of the blockchains will be calculated.
+This project:
 
-The results of this performance test are ploted in a heatmap. In the position where the missing combination is, 0 is placed. 
-The results are calculated in seconds.
+1. measures how much the bloom filter speeds up log retrieval compared with brute force, using real
+   Ethereum data downloaded from Infura,
+2. shows that most of Ethereum's false positives are **justified**: the address and topics really are
+   in the block, but in different logs, because many logs share the same addresses and topics,
+3. designs and tests new bloom filter variants that use these properties of Ethereum
+   (**group**, **DTI** and **compressed** bloom filters).
 
-### Real Ethereum data offline 
-In this test, the performance is compared in data that are scrapped from the Ethereum blockchain. 
-To run this test the user must first scrap the data from the Ethereum blockchain and then run the offline performance comparison test.
-The test is then run locally in the scrapped dataset.
+## Results
 
-The advantage of this method is that it requires less time than the online method when the dataset has been created.
-Although data scrapping can require a lot of time, the log retrieval time is significally less in the offline retrieval compared to the online.
+Measured by retrieving 1,000 random logs from two datasets of 1,000 real Ethereum blocks each
+(blocks 19,860,000–19,861,000 and 19,870,000–19,871,000) and comparing the number of blocks checked
+with Ethereum's own bloom filter.
 
-### Real Ethereum data online
-In this test, the performance is compared in data from the Ethereum blockchain. 
-To run this test, it is also required to scrap the data from the Ethereum bockchain.
-The difference from the offline test is that in this test, the retrieval is online. 
+| Variant | False-positive improvement (dataset 1 / dataset 2) | Storage | Trade-off |
+|---|---|---|---|
+| Compressed DTI bloom filter | **60% / 49.3%** | −12.9% | adds the transaction hash; filters must be decompressed |
+| Group bloom filter, Method 4 | **58.6% / 57.2%** | same | changes how logs are assigned to blocks; checks 4× fewer filters |
+| DTI Method 3.1 | 48.8% / 29% | same | adds the transaction hash to the filter |
+| Compressed bloom filter | 11.3% / 11.8% | −3% | filters must be decompressed |
+| DTI Method 2.1 | 5.7% / −1.2% (+1.4% with 10,000 logs) | same | **no extra cost** |
 
-The advantage of this method is that it's results are more realistic because they refer to the actual retrieval time from the blockchain. 
-The disadvantade is that the time required to run a test is much higher that the offline method. 
+<p align="center">
+  <img src="images/group_bf_method4_diagram.png" width="600" alt="How group bloom filters (Method 4) are created">
+</p>
 
-### Real Ethereum data tests
-Two tests can be run in the real Ethereum data. The *Performance Comparison Position based test* and the *Performance Comparison Topic based test*.
+![Blocks checked: bloom filter vs brute force vs group bloom filter Method 4](images/group_bf_method4_blocks_checked.png)
+![Blocks checked: bloom filter vs brute force vs DTI Method 3.1](images/dti_m3_1_blocks_checked.png)
 
-**The Performance Comparison Position based test**
-This test compares the log retrieval time of bloom filter/brute force when a log is located in the start, middle and end of the query block range. 
+**The variants in short**
+- **Group bloom filter:** logs from groups of 4 blocks are split by a hash of their address, so logs
+  that share an address end up in the same filter. Method 4 also places those logs in the same block.
+- **DTI (Different Topic Insertion):** changes *what* is inserted into the filter (e.g. address joined
+  with topics, or the transaction hash) and how many bits each element sets.
+- **Compressed bloom filter:** a larger, sparser filter (m = 5,000, k = 1) that is compressed with
+  arithmetic coding to about the size of Ethereum's 2048-bit filter.
 
-For this test the logs that are retrieved are located in the start (first 10% of the queried blocks), in the middle (45-55% of the queried blocks) and in the end (last 10% of the queried blocks).
-For the test to be robust, the logs that are selected in each category have the same number of topics.
-That means that if there are 10 1-topic logs in the start, there also need to be 10 1-topic logs in the middle and another 10 1-topic logs in the end
-Therefore, the number of 1-topic, 2-topic and 3-topic logs is the same for the start, middle and end logs and needs to be specified.
+## Repository structure
 
-The result of the test is a grouped bar plot. On the x-axis are the categories *logs at the start*, *logd at the middle*, *logs at the end* and *tatal logs*.
-On the y-axis is the mean log retrieval time in seconds.
+| File | Contents |
+|---|---|
+| `scrape.py` | command-line tool that downloads real Ethereum data from Infura and stores it locally |
+| `config.py` | settings: data folder and Infura key |
+| `real_Ethereum_data_functions.py` | data scraping, and bloom filter vs brute force retrieval (offline and online) — Chapter 3 |
+| `group_bloom_filter.py` | group bloom filter Methods 1–4 — Chapter 4.2 |
+| `dti_bloom_filter.py` | DTI method families 1–3 and compressed DTI — Chapters 4.3 and 4.4.5 |
+| `compressed_bloom_filter.py` | compressed and dynamically compressed bloom filters — Chapter 4.4 |
+| `fake_data_functions.py` | the same comparison on randomly generated data |
+| `example.py` | small-scale examples of every experiment in the thesis |
+| `performance_test_examples.py` | examples for the fake-data and Chapter 3 tests |
 
-**The Performance Comparison Topic based test**
-This test compares the log retrieval time of bloom filter/brute force between logs that have 1, 2 or 3 topics. The retrieval time for logs that are not on the specified block range is also calculated.
+## How to run
 
-For this test, the logs that are selected have either 1, 2 or 3 topics and are in a random block in the specified block range.
-Besides these logs, there are also logs from a different dataset that have 1, 2 or 3 topics and are not in the specified block range that are selected.
+### 1. Install
 
-The result of the test is a grouped bar plot. On the x-axis are the categories logs *one topic logs*, *two topic logs*, *three topic logs* and *total*.
-In each category there are 4 bars, 2 bars indicating the bloom filter retrieval time for existing and non existing logs and another 2 bars for the brute force retrieval time for existing and non existing logs.
-On the y-axis is the mean log retrieval time in seconds.
+You need Python 3.8 or newer.
 
-## How to run a test
-In order to run a test, the following instructions must be followed
-### Fake data test
-To run a fake data test, follow the steps:
-1. create random data 
-2. test the retrieval time of the random data 
-
-**Creating random data**
-First specify the number of blocks and elements in each block that the test should have in the Blocks and Elements_in_each_block lists.
-Then create a dataset for every combination of the lists, like the code bellow
-
-```
-Blocks = [1, 10, 100, 1000, 10000]
-Elements_in_each_block = [1, 10, 100, 1000, 10000]
-
-for elements in Elements_in_each_block:
-    for blocks in Blocks:
-        print("Blockchain with",blocks,"blocks and", elements,"elements is being created" )
-        bf_function.Create_Blockchain_Data(blocks,elements)
+```bash
+git clone https://github.com/Jacquou2/Thesis.git
+cd Thesis
+pip install -r requirements.txt
 ```
 
-**test the retrieval time of the random data**
-After the dataset creation, just call the function Test_Loaded_Blockchain_Time_performance that performes the test and returns the results. 
-The arguments of the function are the Number_of_Blocks_toTest, Number_of_Elements_toTest and the word to query.
-The code bellow is an example
-```
-BruteForce_list, BloomFilter_list, BruteTime, BloomTime = bf_function.Test_Loaded_Blockchain_Time_performance(Number_of_Blocks_toTest, Number_of_Elements_toTest, b'query')
+On Windows, use `py -m pip install -r requirements.txt` if `pip` is not recognised.
 
-BruteForce_list and BloomFilter_list can then be ploted in the form of a heatmap as shown in the code in the performance_test_examples.py file
-```
+> `web3` is pinned below version 7 in `requirements.txt`. From version 7 on, `.hex()` returns values
+> without the `0x` prefix that this code relies on when it stores and parses logs.
 
-### Real data topic based test
-To run this test, first scrap two dataset, the main dataset in which the retrieval time will be tested and the second dataset from which the non existing logs are scraped.
-To scrap the datasets, use the following code:
+### 2. Download real Ethereum data from Infura
 
-Ethereum_functions.Scrap_Blockchain_Data(Starting_block_number, Ending_block_number)
+Create a free account at [infura.io](https://www.infura.io/) and copy your API key. Then run:
 
-To run the test, use the following code for offline retrieval:
-
-```
-Ethereum_functions.Log_Retrieval_TimeComparison_TopicBased_OfflineTest_plot((Number_of_1_topic_logs, Number_of_2_topic_logs, Number_of_3_topic_logs), (Starting_block_number_Main_Dataset, Ending_block_number_Main_Dataset), (Starting_block_number_Secondary_Dataset, Ending_block_number_Secondary_Dataset))
+```bash
+python scrape.py --start 19860000 --end 19861000 --infura-key YOUR_INFURA_KEY
 ```
 
-Or the following code for online retrieval:
+| Option | Meaning |
+|---|---|
+| `--start` | first block to download |
+| `--end` | end block, **not included** (19860000–19861000 = 1,000 blocks) |
+| `--infura-key` | your Infura API key, or the full endpoint URL `https://mainnet.infura.io/v3/<key>` |
+| `--data-path` | *(optional)* where to store the data; default is the `data/` folder in the repo |
 
+This creates two files in `data/Scrap Blockchain Database/`:
+- `Logs for blocks 19860000 to 19861000`: one line per block. Each log is stored as
+  `address topic1 ... topicN transactionHash`, and logs are separated by commas.
+- `Bloom filters for blocks 19860000 to 19861000`: each block's bloom filter as an integer, one per line.
+
+Scraping makes two requests per block, so large ranges take a long time. Datasets of up to
+10,000 blocks are recommended. Each range only needs to be downloaded once.
+
+To keep the key out of your command history, set it as an environment variable instead and leave out
+`--infura-key`:
+
+```powershell
+$env:INFURA_KEY = "YOUR_INFURA_KEY"   # Windows PowerShell
 ```
-Ethereum_functions.Log_Retrieval_TimeComparison_TopicBased_OnlineTest_plot((Number_of_1_topic_logs, Number_of_2_topic_logs, Number_of_3_topic_logs), (Starting_block_number_Main_Dataset, Ending_block_number_Main_Dataset), (Starting_block_number_Secondary_Dataset, Ending_block_number_Secondary_Dataset))
+```bash
+export INFURA_KEY=YOUR_INFURA_KEY     # macOS / Linux
 ```
 
-This code produces the plot and stores the individual retrieval times of each element in a file locally
+### 3. Run the experiments
 
-### Real data position based test
-To run this test, first scrap the dataset in which the retrieval time will be tested.
-To scrap the dataset, use the following code:
+Every experiment reads the downloaded files, so download the block range first.
+Each test prints its results and shows its plots. The Chapter 4 tests also save the plots in
+`data/Group bf plots/`, `data/DTI plots/` and `data/CBF plots/`, and the Chapter 3 tests save the
+retrieval time of every log in `data/Individual retrieval time dataset/`.
+
+**Bloom filter vs brute force (Chapter 3)**
+
+```python
+import real_Ethereum_data_functions as eth
+
+# Logs at the start, middle and end of the range: 10 logs each with 1, 2 and 3 topics
+eth.Log_Retrieval_TimeComparison_PositionBased_OfflineTest_plot((10, 10, 10), (19860000, 19861000))
+
+# Logs with 1, 2 or 3 topics, plus logs that are not in the range,
+# taken from a second downloaded dataset (here 19870000-19870100)
+eth.Log_Retrieval_TimeComparison_TopicBased_OfflineTest_plot((10, 10, 10), (19860000, 19861000), (19870000, 19870100))
 ```
-Ethereum_functions.Scrap_Blockchain_Data(Starting_block_number, Ending_block_number)
+
+The `..._OnlineTest_plot` versions take the same arguments but retrieve the logs live from Infura.
+They need `INFURA_KEY` to be set.
+
+**Group bloom filters (Chapter 4.2)**
+
+```python
+import group_bloom_filter as gbf
+
+dataset = (19860000, 19861000)
+gbf.Create_Group_BF_from_Scraped_data_4G_Method4(*dataset)              # build the filters once
+gbf.Log_Retrieval_Random_TopicBased_Bloom_Brute_GBF_plot(1000, dataset, 4)  # retrieve 1,000 random logs
 ```
 
-To run the test, use the following code for offline retrieval:
+**DTI bloom filters (Chapter 4.3)**
+
+```python
+import dti_bloom_filter as dti
+
+dataset = (19860000, 19861000)
+dti.Create_DTI_M11_BF_from_Scraped_data(*dataset)                       # DTI Method 3.1
+dti.Log_Retrieval_Random_TopicBased_Bloom_Brute_DTI_plot(1000, dataset, 11)
 ```
-Ethereum_functions.Log_Retrieval_TimeComparison_PositionBased_OfflineTest_plot((Number_of_1_topic_logs, Number_of_2_topic_logs, Number_of_3_topic_logs), (Starting_block_number_Main_Dataset, Ending_block_number_Main_Dataset), (Starting_block_number_Secondary_Dataset, Ending_block_number_Secondary_Dataset))
+
+**Compressed bloom filters (Chapter 4.4)**
+
+```python
+import compressed_bloom_filter as cbf
+
+dataset = (19860000, 19861000)
+cbf.Create_compressed_bf_dataset_M1(dataset)
+cbf.Log_Retrieval_Random_TopicBased_Bloom_Brute_CompBF_plot(1000, dataset)
+
+cbf.Create_dynamic_compressed_bf_dataset(dataset)                       # dynamically compressed (slow: tunes every block)
+cbf.Log_Retrieval_Random_TopicBased_Bloom_Brute_DCBF_plot(1000, dataset)
 ```
-Or the following code for online retrieval:
-```
-Ethereum_functions.Log_Retrieval_TimeComparison_PositionBased_OnlineTest_plot((Number_of_1_topic_logs, Number_of_2_topic_logs, Number_of_3_topic_logs), (Starting_block_number_Main_Dataset, Ending_block_number_Main_Dataset), (Starting_block_number_Secondary_Dataset, Ending_block_number_Secondary_Dataset))
-```
-This code produces the plot and stores the individual retrieval times of each element in a file locally
 
-## Exaples 
-Examples of how to run the test can be found in the performance_test_exaples.py file
+`example.py` runs every experiment on a small dataset (blocks 19850000–19850100).
 
-The results of the tests should resemble the following
+#### Thesis method → code
 
-**fake data test**
+| Thesis | Create function | Method number in the test function |
+|---|---|---|
+| Group bloom filter Method 1–4 | `Create_Group_BF_from_Scraped_data_4G_Method1` … `Method4` | `1` … `4` |
+| DTI Method 1.1 / 1.2 / 1.3 / 1.4 | `Create_DTI_M1` / `M2` / `M3` / `M8_BF_from_Scraped_data` | `1` / `2` / `3` / `8` |
+| DTI Method 2.1 / 2.2 | `Create_DTI_M6` / `M7_BF_from_Scraped_data` | `6` / `7` |
+| DTI Method 3.1 / 3.2 / 3.3 | `Create_DTI_M11` / `M12` / `M13_BF_from_Scraped_data` | `11` / `12` / `13` |
+| Compressed DTI bloom filter | `Create_DTI_M14_BF_from_Scraped_data` | `14` |
 
-![Performance Comparison (iter=20)](https://github.com/Jacquou2/Thesis/assets/115991799/4ba7c000-ebbf-4bba-9756-d99c09ce76a7)
+DTI methods 4, 5, 9 and 10 are additional variants in the code that are not described in the thesis.
 
+### Fake-data test
 
-**real data topic based test**
+`fake_data_functions.py` compares bloom filter and brute-force retrieval on randomly generated
+blockchains of different sizes and plots the result as a heatmap. See `performance_test_examples.py`.
 
-![Performance Comparison Topic based (1000,1000,1000)](https://github.com/Jacquou2/Thesis/assets/115991799/46ff3472-3dae-4ebd-89fb-f8f4b6b57db1)
+## Settings
 
+`config.py` reads two environment variables:
 
-**real data position based test**
+| Variable | Default | Used for |
+|---|---|---|
+| `THESIS_DATA_PATH` | `data/` in the repo | where datasets, results and plots are stored |
+| `INFURA_KEY` | empty | scraping and the online tests |
 
-![Performance Comparison Position based (1000,1000,1000)](https://github.com/Jacquou2/Thesis/assets/115991799/68455fbe-f79d-427c-b6a2-53586502b7cc)
+The folders the experiments need are created automatically.
+
+## Built with
+
+Python · [web3.py](https://web3py.readthedocs.io/) · [Infura](https://www.infura.io/) ·
+[eth-bloom](https://github.com/ethereum/eth-bloom) · PyCryptodome (Keccak-256) ·
+[arithmetic-compressor](https://pypi.org/project/arithmetic-compressor/) · NumPy · Matplotlib

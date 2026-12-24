@@ -1,0 +1,9 @@
+# Datasets and results created by the experiments
+data/
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Never commit API keys
+.env

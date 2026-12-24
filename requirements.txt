@@ -1,0 +1,8 @@
+# web3 must stay below version 7: from v7, .hex() returns values without the "0x"
+# prefix that this code relies on when it stores and parses logs.
+web3>=6,<7
+eth-bloom
+pycryptodome
+arithmetic-compressor
+numpy
+matplotlib

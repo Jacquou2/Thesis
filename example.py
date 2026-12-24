@@ -11,25 +11,26 @@ import compressed_bloom_filter
 
 ## The first test refers to the creation of the scrapping dataset.
 ## This is necessary for almost every test.
-## The datasets that were scrapped to run the thesis tests are (19860000, 19861000) and (19860000, 19861000).
+## The datasets that were scrapped to run the thesis tests are (19860000, 19861000) and (19870000, 19871000).
 ## It is recommended not to scrapp datasets containing more than 10.000 blocks due to time constaints.
 ## The data scrapping process doesn't need to be repeated.
-## Before the tests are executed, the local path to store the datasets needs to be defined.
-## This path needs to be defined in each of the imporeted files.
-## Also the Infura API key needs to be defined.
+## The data folder (THESIS_DATA_PATH) and the Infura API key (INFURA_KEY) are set in config.py or as environment variables.
+## The datasets can also be downloaded from the command line: python scrape.py --start 19850000 --end 19850100 --infura-key <key>
 
 ##  ##  Data Scrapping  ##  ##
 real_Ethereum_data_functions.Scrap_Blockchain_Data(19850000, 19850100)
+## The topic based test also needs a second dataset, from which logs that are NOT in the main dataset are taken
+real_Ethereum_data_functions.Scrap_Blockchain_Data(19860000, 19860100)
 
 
 ##  ##  ##  Time Comparisson between the bloom filter and the brute force retrieval methods  ##  ##  ##
 ## The following tests are shown in Chapter 3 of the thesis.
 
 ##  ##  Offline Time Comparisson Bloom filter - Brute force  ##  ##
-real_Ethereum_data_functions.Log_Retrieval_TimeComparison_TopicBased_OfflineTest_plot((5,5,5), (19850000, 19850100))
+real_Ethereum_data_functions.Log_Retrieval_TimeComparison_TopicBased_OfflineTest_plot((5,5,5), (19850000, 19850100), (19860000, 19860100))
 
 ##  ##  Online Time Comparisson Bloom filter - Brute force  ##  ##
-real_Ethereum_data_functions.Log_Retrieval_TimeComparison_TopicBased_OnlineTest_plot((5,5,5), (19850000, 19850100))
+real_Ethereum_data_functions.Log_Retrieval_TimeComparison_TopicBased_OnlineTest_plot((5,5,5), (19850000, 19850100), (19860000, 19860100))
 
 
 ##  ##  ##  Group bloom filter tests  ##  ##  ##

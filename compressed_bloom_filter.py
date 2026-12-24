@@ -13,7 +13,7 @@ import statistics
 
 
 ##  Parameters  ##
-global_path = your_path
+from config import global_path
 
 
 ##  ##  Dataset Creation functions  ##  ##

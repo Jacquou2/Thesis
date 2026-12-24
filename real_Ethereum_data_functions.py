@@ -1,15 +1,23 @@
 import time
 from eth_bloom import BloomFilter
 from web3 import Web3
-import winsound
+try:
+    import winsound
+except ImportError:  # winsound only exists on Windows: use a silent stand-in
+    class winsound:
+        SND_ALIAS = 0
+
+        @staticmethod
+        def PlaySound(*args):
+            pass
 import random
 import matplotlib.pyplot as plt
 import numpy as np
 
 
 ##  Parameters  ##
-global_path = your_path
-API_key = your_Infura_API_key
+from config import global_path
+from config import API_key
 
 
 # This funtion is used for the creation of the Scrap Blockchain Database

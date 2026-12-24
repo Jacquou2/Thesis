@@ -10,7 +10,7 @@ from arithmetic_compressor.models import StaticModel
 
 
 ##  Parameters  ##
-global_path = your_path
+from config import global_path
 
 
 ## ## Dataset creation functions ##  ##

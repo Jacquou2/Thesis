@@ -9,7 +9,7 @@ from real_Ethereum_data_functions import Log_Retrieval_bloom_filter_Offline, Log
 
 ##  Parameters  ##
 # Define the local path
-global_path = your_path
+from config import global_path
 
 ## ## Dataset creation functions ##  ##
 ## Create a group bloom filter database from the scrap database (real Ethereum data)
